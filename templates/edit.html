@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>거래 기록 수정 - ID {{ transaction.id }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .form-label { font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+    <div class="container mt-5">
+        <h3 class="mb-4">거래 기록 수정 (ID: {{ transaction.id }})</h3>
+
+        <form method="POST" action="{{ url_for('edit_transaction', transaction_id=transaction.id) }}">
+            
+            <div class="mb-3">
+                <label for="date" class="form-label">날짜</label>
+                <input type="date" class="form-control" id="date" name="date" value="{{ transaction.date }}" required>
+            </div>
+            
+            <div class="mb-3">
+                <label for="type" class="form-label">구분 (수입/지출)</label>
+                <select class="form-select" id="type" name="type" required>
+                    <option value="수입" {% if transaction.type == '수입' %}selected{% endif %}>수입</option>
+                    <option value="지출" {% if transaction.type == '지출' %}selected{% endif %}>지출</option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label for="amount" class="form-label">금액</label>
+                <input type="text" class="form-control" id="amount" name="amount" value="{{ "{:,.0f}".format(transaction.amount) }}" required oninput="formatNumber(this)">
+            </div>
+            
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <label class="form-label">대분류</label>
+                    <select class="form-select" id="major_class" required onchange="updateMidEdit()">
+                        <option value="" disabled>대분류</option>
+                        {% for major in categories_dict.major %}
+                            <option value="{{ major }}" {% if transaction.major_class == major %}selected{% endif %}>{{ major }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">중분류</label>
+                    <select class="form-select" id="mid_class" required onchange="updateSubEdit()">
+                        </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">소분류</label>
+                    <select class="form-select" id="sub_class" name="category_id" required>
+                        </select>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label for="satisfaction_score" class="form-label">만족도 점수 (1~10점, 수입은 무시됨)</label>
+                <select class="form-select" id="satisfaction_score" name="satisfaction_score">
+                    <option value="" {% if transaction.satisfaction_score is none %}selected{% endif %}>선택 안함</option>
+                    {% for score in range(1, 11) %}
+                        <option value="{{ score }}" {% if transaction.satisfaction_score | int == score %}selected{% endif %}>{{ score }}점</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="mb-3">
+                <label for="description" class="form-label">기타 사항 (설명)</label>
+                <input type="text" class="form-control" id="description" name="description" value="{{ transaction.description if transaction.description is not none else '' }}">
+            </div>
+
+
+            <button type="submit" class="btn btn-primary">수정 완료</button>
+            <a href="{{ url_for('index') }}" class="btn btn-secondary">취소</a>
+        </form>
+    </div>
+    
+    <script>
+        const categoriesData = {{ categories_dict | tojson }};
+        const currentMajor = '{{ transaction.major_class }}';
+        const currentMid = '{{ transaction.mid_class }}';
+        const currentCatId = '{{ transaction.category_id }}';
+
+        // 금액 콤마 포맷팅 함수
+        function formatNumber(input) {
+            let value = input.value.replace(/[^0-9]/g, '');
+            if (value) {
+                input.value = parseFloat(value).toLocaleString('ko-KR');
+            }
+        }
+        
+        function updateMidEdit() {
+            const majorSelect = document.getElementById('major_class');
+            const midSelect = document.getElementById('mid_class');
+            const selectedMajor = majorSelect.value;
+            
+            midSelect.innerHTML = '<option value=\"\" disabled selected>중분류</option>';
+            
+            if (categoriesData.tree[selectedMajor]) {
+                const midKeys = Object.keys(categoriesData.tree[selectedMajor]);
+                midKeys.forEach(mid => {
+                    const option = document.createElement('option');
+                    option.value = mid;
+                    option.textContent = mid;
+                    if (mid === currentMid) {
+                         option.selected = true;
+                    }
+                    midSelect.appendChild(option);
+                });
+            }
+            updateSubEdit();
+        }
+
+        function updateSubEdit() {
+            const majorSelect = document.getElementById('major_class');
+            const midSelect = document.getElementById('mid_class');
+            const subSelect = document.getElementById('sub_class');
+            const selectedMajor = majorSelect.value;
+            const selectedMid = midSelect.value;
+            
+            subSelect.innerHTML = '<option value=\"\" disabled selected>소분류</option>';
+            
+            if (categoriesData.tree[selectedMajor] && categoriesData.tree[selectedMajor][selectedMid]) {
+                categoriesData.tree[selectedMajor][selectedMid].forEach(sub => {
+                    const option = document.createElement('option');
+                    
+                    if (sub.name !== null) {
+                        option.value = sub.id;
+                        option.textContent = sub.name;
+                    } else {
+                        option.value = sub.id;
+                        option.textContent = `(최종분류) ${selectedMid}`;
+                    }
+                    
+                    if (sub.id == currentCatId) {
+                        option.selected = true;
+                    }
+                    subSelect.appendChild(option);
+                });
+            }
+        }
+
+        // 페이지 로드 시 드롭다운 초기화
+        document.addEventListener('DOMContentLoaded', () => {
+            if (currentMajor) {
+                updateMidEdit();
+            }
+        });
+    </script>
+</body>
+</html>
