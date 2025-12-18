@@ -1,0 +1,2 @@
+# PythonProject_2025_finance_analytics_system
+Hanbat National University
